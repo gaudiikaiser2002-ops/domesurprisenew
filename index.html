@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Überraschung</title>
+<style>
+  /* ============================================================
+     GRUNDLAYOUT – Hochformat, Vollbild auf dem Handy
+     ============================================================ */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    background: #000;
+    overflow: hidden;
+    overscroll-behavior: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  #app {
+    position: relative;
+    width: 100%;
+    max-width: 500px;
+    height: 100vh;
+    height: 100dvh;
+    margin: 0 auto;
+    overflow: hidden;
+    background: #000;
+  }
+
+  .seite {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.6s ease, visibility 0.6s;
+  }
+  .seite.aktiv { opacity: 1; visibility: visible; }
+  #seite1 { touch-action: none; }   /* kein Scrollen beim Fangen */
+
+  .hintergrund {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;             /* ganzes Bild sichtbar, nichts abgeschnitten */
+    object-position: center;
+    pointer-events: none;
+  }
+  body.fuellen .hintergrund { object-fit: cover; }
+  /* Unscharfe Kopie des Bildes füllt die Ränder oben/unten */
+  .hintergrund.unscharf {
+    object-fit: cover;
+    filter: blur(22px) brightness(0.9);
+    transform: scale(1.15);
+  }
+  body.fuellen .hintergrund.unscharf { display: none; }
+
+  .konfetti {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* ---------- Texte auf den Bildern ---------- */
+  .text {
+    position: absolute;
+    left: 76px;                      /* Platz lassen für den Pfeil rechts */
+    right: 76px;
+    bottom: calc(36px + env(safe-area-inset-bottom));
+    z-index: 3;
+    text-align: center;
+    color: #fff;
+    font-weight: 800;
+    line-height: 1.25;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.75), 0 0 2px rgba(0,0,0,0.9);
+  }
+  .text.gross  { font-size: 28px; }
+  .text.klein  { font-size: 17px; font-weight: 700; }
+  .text.mitte  { left: 20px; right: 20px; }   /* Seiten ohne Pfeil */
+  .text.schwarz {
+    color: #111;
+    text-shadow: 0 0 6px rgba(255,255,255,0.9);
+  }
+
+  /* ---------- Pfeil-Taste unten rechts ---------- */
+  .pfeil {
+    position: absolute;
+    right: 16px;
+    bottom: calc(24px + env(safe-area-inset-bottom));
+    z-index: 5;
+    width: 58px;
+    height: 58px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.92);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    animation: pulsieren 1.8s ease-in-out infinite;
+  }
+  .pfeil:active { transform: scale(0.92); }
+  .pfeil svg { width: 30px; height: 30px; }
+  @keyframes pulsieren {
+    0%, 100% { box-shadow: 0 4px 12px rgba(0,0,0,0.4), 0 0 0 0 rgba(255,255,255,0.7); }
+    50%      { box-shadow: 0 4px 12px rgba(0,0,0,0.4), 0 0 0 10px rgba(255,255,255,0); }
+  }
+
+  /* ============================================================
+     SEITE 1 – Karotte
+     ============================================================ */
+  /* Die Position setzt das Script (Karotte läuft im unteren Drittel herum) */
+  #karotte {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 96px;
+    height: 96px;
+    z-index: 5;
+    touch-action: none;
+    cursor: grab;
+    display: none;
+    will-change: transform;
+  }
+  #karotte.sichtbar { display: block; }
+  #karotte.gefangen { cursor: grabbing; }
+  #karotte.gegessen {
+    transition: transform 0.45s ease-in, opacity 0.45s ease-in;
+  }
+  #karotte .innen {
+    width: 100%;
+    height: 100%;
+    filter: drop-shadow(0 4px 6px rgba(0,0,0,0.45));
+    animation: auftauchen 0.5s cubic-bezier(.3,1.6,.5,1) both,
+               wackeln 0.9s ease-in-out 0.5s infinite;
+  }
+  #karotte.gefangen .innen {
+    animation: none;
+    transform: scale(1.15);
+    transition: transform 0.15s;
+  }
+  #karotte svg { width: 100%; height: 100%; display: block; pointer-events: none; }
+
+  @keyframes auftauchen {
+    from { transform: scale(0) rotate(-30deg); }
+    to   { transform: scale(1) rotate(0deg); }
+  }
+  @keyframes wackeln {
+    0%, 100% { transform: rotate(-6deg); }
+    50%      { transform: rotate(6deg); }
+  }
+
+  #mmh {
+    position: absolute;
+    z-index: 6;
+    font-size: 34px;
+    font-weight: 800;
+    color: #fff;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.6);
+    transform: translate(-50%, -50%) scale(0);
+    pointer-events: none;
+  }
+  #mmh.zeigen { animation: mmh 0.9s ease-out forwards; }
+  @keyframes mmh {
+    0%   { transform: translate(-50%, -50%) scale(0); opacity: 1; }
+    40%  { transform: translate(-50%, -120%) scale(1.2); opacity: 1; }
+    100% { transform: translate(-50%, -180%) scale(1); opacity: 0; }
+  }
+
+  /* Trefferzone Mund – nur im Test-Modus (?debug) sichtbar */
+  #mund {
+    position: absolute;
+    z-index: 3;
+    pointer-events: none;
+    display: none;
+  }
+  body.debug #mund {
+    display: block;
+    border: 3px dashed red;
+    background: rgba(255,0,0,0.2);
+  }
+  #debugInfo {
+    display: none;
+    position: absolute;
+    top: calc(10px + env(safe-area-inset-top));
+    left: 10px;
+    right: 10px;
+    z-index: 20;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: rgba(0,0,0,0.75);
+    color: #0f0;
+    font: 13px/1.4 monospace;
+  }
+  body.debug #debugInfo { display: block; }
+  #debugInfo button {
+    margin: 4px 4px 0 0;
+    padding: 4px 8px;
+    font: 13px monospace;
+  }
+
+  /* ============================================================
+     SEITE 5 – Quiz (schwarze Schrift)
+     ============================================================ */
+  #quiz {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: calc(24px + env(safe-area-inset-bottom));
+    z-index: 5;
+    text-align: center;
+    color: #000;
+    transition: transform 0.25s ease;
+  }
+  #quiz .spruch {
+    font-size: 24px;
+    font-weight: 800;
+    line-height: 1.25;
+    margin-bottom: 14px;
+    text-shadow: 0 0 6px rgba(255,255,255,0.9), 0 0 2px #fff;
+  }
+  #quiz .frage {
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 10px;
+    text-shadow: 0 0 6px rgba(255,255,255,0.9), 0 0 2px #fff;
+  }
+  #quiz form {
+    display: flex;
+    gap: 8px;
+  }
+  #antwort {
+    flex: 1;
+    min-width: 0;
+    padding: 12px 14px;
+    font-size: 18px;                 /* ≥16px, damit iPhone nicht reinzoomt */
+    border: 2px solid #000;
+    border-radius: 12px;
+    background: rgba(255,255,255,0.95);
+    color: #000;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  #antwort:focus { outline: none; border-color: #ff8a1f; }
+  #quiz button[type=submit] {
+    padding: 0 18px;
+    font-size: 18px;
+    font-weight: 800;
+    border: 2px solid #000;
+    border-radius: 12px;
+    background: #000;
+    color: #fff;
+  }
+  #falsch {
+    margin-top: 8px;
+    min-height: 22px;
+    font-size: 16px;
+    font-weight: 700;
+    color: #c00;
+    text-shadow: 0 0 6px rgba(255,255,255,0.95);
+  }
+  .schuetteln { animation: schuetteln 0.4s; }
+  @keyframes schuetteln {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-10px); }
+    40%, 80% { transform: translateX(10px); }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ======================= SEITE 1 ======================= -->
+  <section class="seite aktiv" id="seite1">
+    <img class="hintergrund" id="bild1" src="Bild1.jpg" alt="">
+    <canvas class="konfetti"></canvas>
+    <div id="mund"></div>
+    <div id="mmh">Mmmh!</div>
+
+    <div id="karotte" aria-label="Karotte"><div class="innen">
+      <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+        <g fill="#3fa34d" stroke="#2b7a36" stroke-width="1.5">
+          <path d="M22 78 C 6 80, 2 92, 6 96 C 14 92, 20 88, 26 82 Z"/>
+          <path d="M22 78 C 12 66, 4 64, 2 70 C 6 78, 14 80, 24 80 Z"/>
+          <path d="M24 80 C 22 92, 26 98, 32 98 C 32 90, 30 84, 27 80 Z"/>
+        </g>
+        <path d="M18 70 C 24 56, 46 34, 92 8 C 66 54, 44 76, 30 82 C 24 84, 16 78, 18 70 Z"
+              fill="#ff8a1f" stroke="#d9650a" stroke-width="2"/>
+        <g stroke="#d9650a" stroke-width="2" stroke-linecap="round" fill="none">
+          <path d="M34 60 l 8 6"/>
+          <path d="M46 48 l 7 6"/>
+          <path d="M58 37 l 6 5"/>
+          <path d="M70 27 l 5 4"/>
+        </g>
+        <path d="M26 68 C 36 56, 56 38, 78 22" stroke="#ffc07a" stroke-width="3"
+              stroke-linecap="round" fill="none" opacity="0.8"/>
+      </svg>
+    </div></div>
+  </section>
+
+  <!-- ======================= SEITE 2 ======================= -->
+  <section class="seite" id="seite2">
+    <img class="hintergrund" src="Bild2.jpg" alt="">
+    <div class="text gross">Du bisch und blibsch e Legend!!!</div>
+    <button class="pfeil" data-weiter="3" aria-label="Weiter"></button>
+  </section>
+
+  <!-- ======================= SEITE 3 ======================= -->
+  <section class="seite" id="seite3">
+    <img class="hintergrund" src="Bild3.jpg" alt="">
+    <div class="text gross">Du machsch gärn Sport und mir gärn mit dir!</div>
+    <button class="pfeil" data-weiter="4" aria-label="Weiter"></button>
+  </section>
+
+  <!-- ======================= SEITE 4 ======================= -->
+  <section class="seite" id="seite4">
+    <img class="hintergrund" src="Bild4.jpg" alt="">
+    <div class="text klein">S Gschänk isch no uf dr Post und es het Schwirigkeite gäh ...</div>
+    <button class="pfeil" data-weiter="5" aria-label="Weiter"></button>
+  </section>
+
+  <!-- ======================= SEITE 5 – Quiz ======================= -->
+  <section class="seite" id="seite5">
+    <img class="hintergrund" src="Bild5.jpg" alt="">
+    <div id="quiz">
+      <div class="spruch">Du bisch e Granate und söllsch es au blibe.</div>
+      <div class="frage">Was schänke mir dir?</div>
+      <form id="quizForm" autocomplete="off">
+        <input id="antwort" type="text" placeholder="Lösigswort …"
+               autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+        <button type="submit">OK</button>
+      </form>
+      <div id="falsch"></div>
+    </div>
+  </section>
+
+  <!-- ============ SEITE 6 – Auflösung vom Quiz (letzte Seite) ============ -->
+  <section class="seite" id="seite6">
+    <img class="hintergrund" src="Bild6.jpg" alt="">
+    <canvas class="konfetti"></canvas>
+    <div class="text gross mitte schwarz">Vill Spass drmit!!!</div>
+  </section>
+
+  <div id="debugInfo"></div>
+</div>
+
+<script>
+/* ==============================================================
+   EINSTELLUNGEN – hier kannst du alles anpassen
+   ============================================================== */
+
+// Mund im Bild1, als Anteil vom BILD (0 = links/oben, 1 = rechts/unten).
+// x/y = Mitte der Trefferzone, breite/hoehe = Grösse der Trefferzone.
+const MUND = { x: 0.50, y: 0.40, breite: 0.10, hoehe: 0.10 };
+
+// "ganz"    = ganzes Bild sichtbar, Ränder mit unscharfem Bild gefüllt
+// "fuellen" = Bild füllt den ganzen Bildschirm, Seiten werden abgeschnitten
+const BILD_MODUS = "ganz";
+
+const KAROTTE_NACH_SEKUNDEN = 5;
+const KAROTTE_TEMPO = 130;          // Pixel pro Sekunde – höher = schwieriger
+const FANG_TOLERANZ = 20;           // so viele Pixel daneben zählt noch als gefangen
+const KONFETTI_ANZAHL = 140;
+const KONFETTI_FARBEN = ["#ff3b5c", "#ffcc00", "#3bd16f", "#2fa8ff",
+                         "#b45cff", "#ff8a1f", "#ff6ec7", "#ffffff"];
+
+// Richtige Antworten fürs Quiz (Gross-/Kleinschreibung, Leerzeichen
+// und Bindestriche spielen keine Rolle)
+const LOESUNGEN = ["Wattpedale", "Watt Pedale", "Wattpedal", "Leistungsmesser", "Watt"];
+
+const LETZTE_SEITE = 6;
+
+/* ============================================================== */
+
+const app     = document.getElementById("app");
+const bild1   = document.getElementById("bild1");
+const mundEl  = document.getElementById("mund");
+const karotte = document.getElementById("karotte");
+const mmh     = document.getElementById("mmh");
+const debugEl = document.getElementById("debugInfo");
+const DEBUG   = new URLSearchParams(location.search).has("debug");
+if (DEBUG) document.body.classList.add("debug");
+
+if (BILD_MODUS === "fuellen") document.body.classList.add("fuellen");
+
+/* ---------- Unscharfe Ränder + alle Bilder vorladen ---------- */
+document.querySelectorAll("img.hintergrund").forEach(img => {
+  const kopie = img.cloneNode();
+  kopie.removeAttribute("id");
+  kopie.classList.add("unscharf");
+  img.parentNode.insertBefore(kopie, img);
+  const vor = new Image();
+  vor.src = img.getAttribute("src");
+});
+
+/* ---------- Seitenwechsel ---------- */
+let aktuelleSeite = 1;
+function zeigeSeite(nr) {
+  document.querySelectorAll(".seite").forEach(s => s.classList.remove("aktiv"));
+  document.getElementById("seite" + nr).classList.add("aktiv");
+  aktuelleSeite = nr;
+  document.activeElement && document.activeElement.blur();
+  konfettiNeu();
+}
+
+/* ---------- Pfeil-Tasten ---------- */
+const PFEIL_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="#222" stroke-width="3" ' +
+  'stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+document.querySelectorAll(".pfeil").forEach(btn => {
+  btn.innerHTML = PFEIL_SVG;
+  btn.addEventListener("click", () => zeigeSeite(Number(btn.dataset.weiter)));
+});
+
+/* ---------- Wo liegt Bild1 auf dem Bildschirm? ---------- */
+function bildRechteck() {
+  const W = app.clientWidth, H = app.clientHeight;
+  const w = bild1.naturalWidth || W, h = bild1.naturalHeight || H;
+  const skala = BILD_MODUS === "fuellen" ? Math.max(W / w, H / h)
+                                         : Math.min(W / w, H / h);
+  const bw = w * skala, bh = h * skala;
+  return { x: (W - bw) / 2, y: (H - bh) / 2, w: bw, h: bh };
+}
+
+function mundPosition() {
+  const r = bildRechteck();
+  return {
+    x: r.x + MUND.x * r.w,
+    y: r.y + MUND.y * r.h,
+    b: MUND.breite * r.w,
+    h: MUND.hoehe * r.h
+  };
+}
+
+function mundAnzeigen() {
+  const m = mundPosition();
+  mundEl.style.left   = (m.x - m.b / 2) + "px";
+  mundEl.style.top    = (m.y - m.h / 2) + "px";
+  mundEl.style.width  = m.b + "px";
+  mundEl.style.height = m.h + "px";
+}
+
+/* ---------- Konfetti (Seite 1 und letzte Seite) ---------- */
+let canvas = null, ctx = null, schnipsel = [], cw = 0, ch = 0;
+
+function konfettiNeu() {
+  canvas = document.querySelector("#seite" + aktuelleSeite + " .konfetti");
+  if (!canvas) { ctx = null; return; }
+  ctx = canvas.getContext("2d");
+  const dpr = window.devicePixelRatio || 1;
+  cw = app.clientWidth;
+  ch = app.clientHeight;
+  canvas.width  = cw * dpr;
+  canvas.height = ch * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (schnipsel.length === 0) {
+    for (let i = 0; i < KONFETTI_ANZAHL; i++) schnipsel.push(neuerSchnipsel(false));
+  }
+}
+
+function neuerSchnipsel(startOben) {
+  return {
+    x: Math.random() * cw,
+    y: startOben ? -20 - Math.random() * ch * 0.3 : Math.random() * ch,
+    b: 6 + Math.random() * 6,
+    h: 10 + Math.random() * 8,
+    farbe: KONFETTI_FARBEN[Math.floor(Math.random() * KONFETTI_FARBEN.length)],
+    vy: 1.2 + Math.random() * 2.2,
+    vx: -0.6 + Math.random() * 1.2,
+    dreh: Math.random() * Math.PI * 2,
+    vdreh: -0.12 + Math.random() * 0.24,
+    flatter: Math.random() * Math.PI * 2,
+    vflatter: 0.05 + Math.random() * 0.1,
+    pendel: Math.random() * Math.PI * 2
+  };
+}
+
+function konfettiZeichnen() {
+  if (ctx) {
+    ctx.clearRect(0, 0, cw, ch);
+    for (const s of schnipsel) {
+      s.pendel += 0.03;
+      s.x += s.vx + Math.sin(s.pendel) * 0.6;
+      s.y += s.vy;
+      s.dreh += s.vdreh;
+      s.flatter += s.vflatter;
+      if (s.y > ch + 20) Object.assign(s, neuerSchnipsel(true));
+      if (s.x < -20) s.x = cw + 20;
+      if (s.x > cw + 20) s.x = -20;
+
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.dreh);
+      ctx.scale(1, Math.cos(s.flatter));
+      ctx.fillStyle = s.farbe;
+      ctx.fillRect(-s.b / 2, -s.h / 2, s.b, s.h);
+      ctx.restore();
+    }
+  }
+  requestAnimationFrame(konfettiZeichnen);
+}
+
+/* ---------- Karotte: läuft im unteren Drittel herum ---------- */
+let zustand = "versteckt";            // versteckt | frei | gefangen | gegessen
+let kx = 0, ky = 0;                   // Position (oben links) in Pixel
+let vx = 0, vy = 0;                   // Geschwindigkeit in Pixel/Sekunde
+let griffX = 0, griffY = 0;           // wo der Finger die Karotte hält
+let naechsterRichtungswechsel = 0;
+let letzteZeit = 0;
+
+function karottenGroesse() { return karotte.offsetWidth || 96; }
+
+function bereich() {
+  const S = karottenGroesse();
+  const W = app.clientWidth, H = app.clientHeight;
+  const maxY = H - S - 20;
+  return {
+    minX: 0,
+    maxX: W - S,
+    minY: Math.min(H * 2 / 3, maxY),
+    maxY: maxY
+  };
+}
+
+function neueRichtung() {
+  const winkel = Math.random() * Math.PI * 2;
+  const tempo = KAROTTE_TEMPO * (0.7 + Math.random() * 0.6);
+  vx = Math.cos(winkel) * tempo;
+  vy = Math.sin(winkel) * tempo * 0.6;  // eher seitwärts als auf und ab
+  naechsterRichtungswechsel = performance.now() + 700 + Math.random() * 1500;
+}
+
+function karotteSetzen() {
+  karotte.style.transform = `translate(${kx}px, ${ky}px)`;
+}
+
+function karottenSpitze() {
+  const S = karottenGroesse();
+  return { x: kx + S * 0.90, y: ky + S * 0.10 };
+}
+
+function imMund() {
+  const s = karottenSpitze();
+  const m = mundPosition();
+  return Math.abs(s.x - m.x) <= m.b / 2 && Math.abs(s.y - m.y) <= m.h / 2;
+}
+
+function karotteBewegen(zeit) {
+  const dt = Math.min(0.05, (zeit - (letzteZeit || zeit)) / 1000);
+  letzteZeit = zeit;
+
+  if (zustand === "frei" && aktuelleSeite === 1) {
+    const b = bereich();
+    if (zeit > naechsterRichtungswechsel) neueRichtung();
+    kx += vx * dt;
+    ky += vy * dt;
+    // An den Rändern abprallen
+    if (kx < b.minX) { kx = b.minX; vx =  Math.abs(vx); }
+    if (kx > b.maxX) { kx = b.maxX; vx = -Math.abs(vx); }
+    if (ky > b.maxY) { ky = b.maxY; vy = -Math.abs(vy); }
+    // Oberhalb vom unteren Drittel (z.B. nach dem Loslassen): zurück nach unten
+    if (ky < b.minY) vy = Math.max(Math.abs(vy), KAROTTE_TEMPO);
+    else if (ky < b.minY + 5 && vy < 0) vy = Math.abs(vy);
+    karotteSetzen();
+  }
+  requestAnimationFrame(karotteBewegen);
+}
+
+function karotteStarten() {
+  const b = bereich();
+  kx = b.minX + Math.random() * (b.maxX - b.minX);
+  ky = b.minY + Math.random() * (b.maxY - b.minY);
+  karotteSetzen();
+  neueRichtung();
+  karotte.classList.add("sichtbar");
+  zustand = "frei";
+}
+
+// Fangen: Tippen auf die Karotte – oder knapp daneben (etwas grosszügiger)
+app.addEventListener("pointerdown", e => {
+  if (zustand !== "frei" || aktuelleSeite !== 1) return;
+  const a = app.getBoundingClientRect();
+  const px = e.clientX - a.left, py = e.clientY - a.top;
+  const S = karottenGroesse();
+  const mx = kx + S / 2, my = ky + S / 2;
+  if (Math.hypot(px - mx, py - my) > S / 2 + FANG_TOLERANZ) return;
+
+  e.preventDefault();
+  zustand = "gefangen";
+  karotte.classList.add("gefangen");
+  karotte.setPointerCapture(e.pointerId);
+  griffX = px - kx;
+  griffY = py - ky;
+  if (navigator.vibrate) navigator.vibrate(30);
+});
+
+karotte.addEventListener("pointermove", e => {
+  if (zustand !== "gefangen") return;
+  e.preventDefault();
+  const a = app.getBoundingClientRect();
+  kx = e.clientX - a.left - griffX;
+  ky = e.clientY - a.top  - griffY;
+  karotteSetzen();
+  if (imMund()) gegessen();
+});
+
+function loslassen() {
+  if (zustand !== "gefangen") return;
+  if (imMund()) { gegessen(); return; }
+  // Nicht getroffen -> Karotte entwischt wieder
+  karotte.classList.remove("gefangen");
+  zustand = "frei";
+  neueRichtung();
+}
+karotte.addEventListener("pointerup", loslassen);
+karotte.addEventListener("pointercancel", loslassen);
+
+function gegessen() {
+  if (zustand === "gegessen") return;
+  zustand = "gegessen";
+  const m = mundPosition();
+  const s = karottenSpitze();
+  karotte.classList.remove("gefangen");
+  karotte.classList.add("gegessen");
+  kx += m.x - s.x;
+  ky += m.y - s.y;
+  karotte.style.transform = `translate(${kx}px, ${ky}px) scale(0.1)`;
+  karotte.style.opacity = "0";
+  if (navigator.vibrate) navigator.vibrate(80);
+
+  mmh.style.left = m.x + "px";
+  mmh.style.top  = m.y + "px";
+  mmh.classList.add("zeigen");
+
+  setTimeout(() => zeigeSeite(2), 1000);
+}
+
+/* ---------- Quiz ---------- */
+const quiz      = document.getElementById("quiz");
+const quizForm  = document.getElementById("quizForm");
+const antwortEl = document.getElementById("antwort");
+const falschEl  = document.getElementById("falsch");
+
+function normalisieren(t) {
+  return t.toLowerCase().replace(/[\s\-_.!?]/g, "");
+}
+const LOESUNGEN_NORM = LOESUNGEN.map(normalisieren);
+
+quizForm.addEventListener("submit", e => {
+  e.preventDefault();
+  const eingabe = normalisieren(antwortEl.value);
+  if (eingabe && LOESUNGEN_NORM.includes(eingabe)) {
+    falschEl.textContent = "";
+    antwortEl.blur();
+    if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
+    setTimeout(() => zeigeSeite(LETZTE_SEITE), 250);
+  } else {
+    falschEl.textContent = "Leider falsch – probier nomal! 😉";
+    quizForm.classList.remove("schuetteln");
+    void quizForm.offsetWidth;          // Animation neu starten
+    quizForm.classList.add("schuetteln");
+  }
+});
+antwortEl.addEventListener("input", () => { falschEl.textContent = ""; });
+
+// Wenn die Handy-Tastatur aufgeht, das Quiz nach oben schieben,
+// damit das Eingabefeld sichtbar bleibt.
+if (window.visualViewport) {
+  const anpassen = () => {
+    const vv = window.visualViewport;
+    const tastatur = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+    quiz.style.transform = tastatur > 50 ? `translateY(${-tastatur}px)` : "";
+  };
+  visualViewport.addEventListener("resize", anpassen);
+  visualViewport.addEventListener("scroll", anpassen);
+}
+
+/* ---------- Test-Modus (?debug am Ende der Adresse) ---------- */
+if (DEBUG) {
+  let html = "TEST-MODUS – rotes Rechteck = Mund.<br>Springe zu Seite: ";
+  for (let i = 1; i <= LETZTE_SEITE; i++) html += `<button data-s="${i}">${i}</button>`;
+  debugEl.innerHTML = html;
+  debugEl.querySelectorAll("button").forEach(b =>
+    b.addEventListener("click", () => zeigeSeite(Number(b.dataset.s))));
+}
+
+/* ---------- Start ---------- */
+function layout() {
+  konfettiNeu();
+  mundAnzeigen();
+}
+window.addEventListener("resize", layout);
+window.addEventListener("orientationchange", () => setTimeout(layout, 300));
+bild1.addEventListener("load", mundAnzeigen);
+if (bild1.complete) mundAnzeigen();
+
+konfettiNeu();
+requestAnimationFrame(konfettiZeichnen);
+
+requestAnimationFrame(karotteBewegen);
+setTimeout(karotteStarten, KAROTTE_NACH_SEKUNDEN * 1000);
+</script>
+</body>
+</html>
